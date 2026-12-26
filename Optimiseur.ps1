@@ -104,15 +104,24 @@ $taches = [ordered]@{
     'Planification GPU materielle' = { Regler 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode' 2 }
     'Desactiver la transparence' = { Regler 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'EnableTransparency' 0 }
     'Afficher les extensions de fichiers' = { Regler 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'HideFileExt' 0 }
+    'Priorite CPU/GPU des jeux (MMCSS)' = { $p = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'; Regler $p 'GPU Priority' 8; Regler $p 'Priority' 6; Regler $p 'Scheduling Category' 'High' 'String' }
+    'Reseau : sans bridage multimedia' = { Regler 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' 'NetworkThrottlingIndex' (-1) }
+    'NTFS : moins d ecritures disque' = { Regler 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' 'NtfsDisableLastAccessUpdate' (-2147483647) }
+    'Desactiver le bridage energie' = { Regler 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling' 'PowerThrottlingOff' 1 }
+    'Desactiver le demarrage rapide' = { Regler 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled' 0 }
+    'Menus instantanes' = { Regler 'HKCU:\Control Panel\Desktop' 'MenuShowDelay' '0' 'String' }
+    'Demarrage des applis sans delai' = { Regler 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize' 'StartupDelayInMSec' 0 }
+    'Desactiver l historique d activite' = { Regler 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'EnableActivityFeed' 0; Regler 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'PublishUserActivities' 0 }
+    'Mises a jour : sans partage P2P' = { Regler 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' 'DODownloadMode' 0 }
 }
 
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Optimiseur" Width="900" Height="720" Background="#15161C" WindowStartupLocation="CenterScreen">
+        Title="OPTIMISEUR" Width="1040" Height="820" FontFamily="Consolas" Background="#15161C" WindowStartupLocation="CenterScreen">
   <Window.Resources>
     <Style TargetType="Button"><Setter Property="Foreground" Value="White"/><Setter Property="Margin" Value="0,0,8,8"/><Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-        <Border x:Name="b" Background="#E5484D" CornerRadius="8" Padding="16,9" RenderTransformOrigin="0.5,0.5">
+        <Border x:Name="b" Background="#E5484D" CornerRadius="0" BorderBrush="#FF9A6B" BorderThickness="0,0,4,4" Padding="16,9" RenderTransformOrigin="0.5,0.5">
           <Border.RenderTransform><ScaleTransform x:Name="z"/></Border.RenderTransform>
           <ContentPresenter HorizontalAlignment="Center"/></Border>
         <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True">
@@ -130,10 +139,10 @@ $taches = [ordered]@{
     <DockPanel.Triggers><EventTrigger RoutedEvent="FrameworkElement.Loaded"><BeginStoryboard><Storyboard>
       <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.8"/></Storyboard></BeginStoryboard></EventTrigger></DockPanel.Triggers>
     <StackPanel DockPanel.Dock="Top">
-      <TextBlock Text="OPTIMISEUR" FontSize="30" FontWeight="Bold" Foreground="#E5484D"/>
+      <Canvas x:Name="titre" Width="580" Height="70"/>
       <TextBlock x:Name="infos" Foreground="#999" Margin="0,4,0,16" TextWrapping="Wrap"/>
-      <UniformGrid x:Name="liste" Columns="2" Margin="0,0,0,12"/>
-      <ProgressBar x:Name="barre" Height="8" Margin="0,0,0,12" Foreground="#E5484D" Background="#2A2C35" BorderThickness="0"/>
+      <UniformGrid x:Name="liste" Columns="3" Margin="0,0,0,12"/>
+      <ProgressBar x:Name="barre" Height="16" Margin="0,0,0,12" Foreground="#E5484D" Background="#2A2C35" BorderThickness="0"/>
       <WrapPanel x:Name="boutons">
         <Button x:Name="tout" Content="Tout cocher"/>
         <Button x:Name="appliquer" Content="Appliquer la selection"/>
@@ -148,10 +157,37 @@ $taches = [ordered]@{
 '@
 $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 $log = $win.FindName('log'); $liste = $win.FindName('liste')
+# Titre en pixels anime
+$lettres = @{
+    O = '01110','10001','10001','10001','01110'; P = '11110','10001','11110','10000','10000'
+    T = '11111','00100','00100','00100','00100'; I = '111','010','010','010','111'
+    M = '10001','11011','10101','10001','10001'; S = '01111','10000','01110','00001','11110'
+    E = '11111','10000','11110','10000','11111'; U = '10001','10001','10001','10001','01110'
+    R = '11110','10001','11110','10010','10001'
+}
+$titre = $win.FindName('titre'); $x = 0
+foreach ($l in [char[]]'OPTIMISEUR') {
+    $g = $lettres["$l"]
+    for ($r = 0; $r -lt 5; $r++) {
+        for ($k = 0; $k -lt $g[0].Length; $k++) {
+            if ($g[$r][$k] -ne '1') { continue }
+            $px = New-Object Windows.Shapes.Rectangle -Property @{ Width = 9; Height = 9; Fill = $(if ($r -lt 2) { '#FF3B4E' } elseif ($r -lt 4) { '#FF6A45' } else { '#FF9A6B' }) }
+            [Windows.Controls.Canvas]::SetLeft($px, ($x + $k) * 10)
+            [Windows.Controls.Canvas]::SetTop($px, $r * 10)
+            $a = New-Object Windows.Media.Animation.DoubleAnimation(1, 0.35, [Windows.Duration][TimeSpan]::FromSeconds(0.7))
+            $a.AutoReverse = $true
+            $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
+            $a.BeginTime = [TimeSpan]::FromMilliseconds(($x + $k) * 35)
+            $px.BeginAnimation([Windows.UIElement]::OpacityProperty, $a)
+            [void]$titre.Children.Add($px)
+        }
+    }
+    $x += $g[0].Length + 1
+}
 $os = Get-CimInstance Win32_OperatingSystem
 $win.FindName('infos').Text = "$($os.Caption)  |  $((Get-CimInstance Win32_Processor | Select-Object -First 1).Name)  |  $((Get-CimInstance Win32_VideoController).Name -join ', ')  |  $([math]::Round($os.TotalVisibleMemorySize / 1MB)) Go"
 foreach ($nom in $taches.Keys) {
-    $liste.AddChild((New-Object Windows.Controls.CheckBox -Property @{ Content = $nom; Tag = $nom }))
+    $liste.AddChild((New-Object Windows.Controls.CheckBox -Property @{ Content = (New-Object Windows.Controls.TextBlock -Property @{ Text = $nom; TextWrapping = 'Wrap' }); Tag = $nom }))
 }
 
 $win.FindName('appliquer').Add_Click({
