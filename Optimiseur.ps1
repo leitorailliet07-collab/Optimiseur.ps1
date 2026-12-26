@@ -1,5 +1,5 @@
 # Remplacez par l'adresse "Raw" de votre fichier sur GitHub
-$url = 'https://raw.githubusercontent.com/LXITO/optimiseur/main/Optimiseur.ps1'
+$url = 'https://raw.githubusercontent.com/leitorailliet07-collab/optimiseur/main/Optimiseur.ps1'
 
 $moi = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $moi.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or $PSVersionTable.PSEdition -eq 'Core') {
@@ -97,22 +97,45 @@ $taches = [ordered]@{
     'Activer le mode jeu' = { Regler 'HKCU:\Software\Microsoft\GameBar' 'AutoGameModeEnabled' 1 }
     'Souris sans acceleration' = { foreach ($m in 'MouseSpeed', 'MouseThreshold1', 'MouseThreshold2') { Regler 'HKCU:\Control Panel\Mouse' $m '0' 'String' } }
     'Alimentation hautes performances' = { Alimentation }
+    'Desactiver les suggestions Windows' = { foreach ($n in 'SubscribedContent-338389Enabled', 'SubscribedContent-338388Enabled', 'SilentInstalledAppsEnabled') { Regler 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' $n 0 } }
+    'Desactiver Bing dans la recherche' = { Regler 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' 'DisableSearchBoxSuggestions' 1 }
+    'Desactiver Copilot (strategie)' = { Regler 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot' 'TurnOffWindowsCopilot' 1 }
+    'Priorite multimedia aux jeux' = { Regler 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' 'SystemResponsiveness' 10 }
+    'Planification GPU materielle' = { Regler 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode' 2 }
+    'Desactiver la transparence' = { Regler 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'EnableTransparency' 0 }
+    'Afficher les extensions de fichiers' = { Regler 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'HideFileExt' 0 }
 }
 
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Optimiseur" Width="820" Height="600" Background="#15161C" WindowStartupLocation="CenterScreen">
+        Title="Optimiseur" Width="900" Height="720" Background="#15161C" WindowStartupLocation="CenterScreen">
   <Window.Resources>
-    <Style TargetType="Button"><Setter Property="Background" Value="#E5484D"/><Setter Property="Foreground" Value="White"/>
-      <Setter Property="Padding" Value="14,8"/><Setter Property="Margin" Value="0,0,8,8"/><Setter Property="BorderThickness" Value="0"/></Style>
+    <Style TargetType="Button"><Setter Property="Foreground" Value="White"/><Setter Property="Margin" Value="0,0,8,8"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" Background="#E5484D" CornerRadius="8" Padding="16,9" RenderTransformOrigin="0.5,0.5">
+          <Border.RenderTransform><ScaleTransform x:Name="z"/></Border.RenderTransform>
+          <ContentPresenter HorizontalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True">
+          <Trigger.EnterActions><BeginStoryboard><Storyboard>
+            <DoubleAnimation Storyboard.TargetName="z" Storyboard.TargetProperty="ScaleX" To="1.06" Duration="0:0:0.15"/>
+            <DoubleAnimation Storyboard.TargetName="z" Storyboard.TargetProperty="ScaleY" To="1.06" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+          <Trigger.ExitActions><BeginStoryboard><Storyboard>
+            <DoubleAnimation Storyboard.TargetName="z" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.15"/>
+            <DoubleAnimation Storyboard.TargetName="z" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+        </Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter></Style>
     <Style TargetType="CheckBox"><Setter Property="Foreground" Value="#EEE"/><Setter Property="Margin" Value="0,6"/></Style>
   </Window.Resources>
   <DockPanel Margin="20">
+    <DockPanel.Triggers><EventTrigger RoutedEvent="FrameworkElement.Loaded"><BeginStoryboard><Storyboard>
+      <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.8"/></Storyboard></BeginStoryboard></EventTrigger></DockPanel.Triggers>
     <StackPanel DockPanel.Dock="Top">
       <TextBlock Text="OPTIMISEUR" FontSize="30" FontWeight="Bold" Foreground="#E5484D"/>
       <TextBlock x:Name="infos" Foreground="#999" Margin="0,4,0,16" TextWrapping="Wrap"/>
       <UniformGrid x:Name="liste" Columns="2" Margin="0,0,0,12"/>
-      <WrapPanel>
+      <ProgressBar x:Name="barre" Height="8" Margin="0,0,0,12" Foreground="#E5484D" Background="#2A2C35" BorderThickness="0"/>
+      <WrapPanel x:Name="boutons">
+        <Button x:Name="tout" Content="Tout cocher"/>
         <Button x:Name="appliquer" Content="Appliquer la selection"/>
         <Button x:Name="annuler" Content="Annuler les reglages"/>
         <Button x:Name="nettoyer" Content="Nettoyage"/>
@@ -139,10 +162,18 @@ $win.FindName('appliquer').Add_Click({
         Checkpoint-Computer -Description 'Optimiseur' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningVariable w
         if ($w -and -not (Confirmer 'Pas de nouveau point de restauration (un par 24 h). Continuer ?')) { return }
     } catch { if (-not (Confirmer "Point de restauration impossible. Continuer ?")) { return } }
+    $boutons = $win.FindName('boutons'); $barre = $win.FindName('barre')
+    $boutons.IsEnabled = $false; $liste.IsEnabled = $false; $barre.Value = 0; $i = 0
     foreach ($c in $choix) {
         Journal "--- $($c.Tag)"
         try { & $taches[$c.Tag] } catch { Journal "ECHEC $_" }
+        $i++
+        $anim = New-Object Windows.Media.Animation.DoubleAnimation((100 * $i / $choix.Count), [Windows.Duration][TimeSpan]::FromMilliseconds(300))
+        $barre.BeginAnimation([Windows.Controls.Primitives.RangeBase]::ValueProperty, $anim)
+        $chrono = [Diagnostics.Stopwatch]::StartNew()
+        while ($chrono.ElapsedMilliseconds -lt 350) { $win.Dispatcher.Invoke([action]{}, 'Background'); Start-Sleep -Milliseconds 15 }
     }
+    $boutons.IsEnabled = $true; $liste.IsEnabled = $true
     Journal 'Termine. Redemarrez le PC.'
 })
 $win.FindName('annuler').Add_Click({ Annuler })
@@ -159,4 +190,5 @@ $win.FindName('nettoyer').Add_Click({
 $win.FindName('reparer').Add_Click({
     Start-Process cmd.exe -ArgumentList '/k DISM /Online /Cleanup-Image /RestoreHealth & sfc /scannow'
 })
+$win.FindName('tout').Add_Click({ foreach ($c in $liste.Children) { $c.IsChecked = $true } })
 $win.ShowDialog() | Out-Null
